@@ -27,6 +27,8 @@ const headers = { authorization: `Bearer ${TOKEN}`, "content-type": "application
 
 /* ------------------------------------------------------------------ probes */
 const GAMEDIG_TYPES = { "minecraft-java": "minecraft", "minecraft-bedrock": "mbe", source: "protocol-valve", fivem: "fivem" };
+// Game ids that older dashboard builds offered but GameDig does not know. Saved monitors keep working.
+const GAMEDIG_ALIASES = { minecraftbedrock: "mbe" };
 
 async function viaGamedig(type, cfg, timeoutMs) {
   const started = Date.now();
@@ -90,7 +92,7 @@ async function runCheck(m) {
   const t = m.timeoutMs ?? 10000;
   try {
     switch (m.type) {
-      case "gamedig": return await viaGamedig(m.config.game, m.config, t);
+      case "gamedig": return await viaGamedig(GAMEDIG_ALIASES[m.config.game] ?? m.config.game, m.config, t);
       case "minecraft-java": case "minecraft-bedrock": case "source": case "fivem": return await viaGamedig(GAMEDIG_TYPES[m.type], m.config, t);
       case "http": return await viaHttp(m.config, t);
       case "tcp": return await viaTcp(m.config, t);
