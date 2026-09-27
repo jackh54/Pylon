@@ -10,7 +10,7 @@ export type GamedigConfig = z.infer<typeof schema>;
 
 /** Popular GameDig type ids, shown in the picker. Any other id may be typed manually. */
 export const GAMEDIG_GAMES: { value: string; label: string }[] = [
-  { value: "minecraftbedrock", label: "Minecraft: Bedrock" },
+  { value: "mbe", label: "Minecraft: Bedrock" },
   { value: "rust", label: "Rust" },
   { value: "csgo", label: "Counter-Strike 2 / CS:GO" },
   { value: "valheim", label: "Valheim" },

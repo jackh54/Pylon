@@ -26,7 +26,7 @@ let queue = [];
 const headers = { authorization: `Bearer ${TOKEN}`, "content-type": "application/json", "x-pylon-relay-version": VERSION, "user-agent": `pylon-relay/${VERSION}` };
 
 /* ------------------------------------------------------------------ probes */
-const GAMEDIG_TYPES = { "minecraft-java": "minecraft", "minecraft-bedrock": "minecraftbedrock", source: "protocol-valve", fivem: "fivem" };
+const GAMEDIG_TYPES = { "minecraft-java": "minecraft", "minecraft-bedrock": "mbe", source: "protocol-valve", fivem: "fivem" };
 
 async function viaGamedig(type, cfg, timeoutMs) {
   const started = Date.now();

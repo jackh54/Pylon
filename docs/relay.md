@@ -45,7 +45,7 @@ For a long-running install without Docker, wrap that command in a systemd servic
 |---|---|
 | gamedig | `GameDig.query({ type, host, port })` |
 | minecraft-java | GameDig `minecraft` |
-| minecraft-bedrock | GameDig `minecraftbedrock` (direct UDP) |
+| minecraft-bedrock | GameDig `mbe` (direct UDP) |
 | source | GameDig `protocol-valve` (direct A2S) |
 | fivem | GameDig `fivem` |
 | http | `fetch` with the same assertions as the edge |
