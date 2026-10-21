@@ -15,6 +15,13 @@
       "when": 1789661463870,
       "tag": "0001_custom_domain_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1792558563203,
+      "tag": "0002_monitor_scheduler",
+      "breakpoints": true
     }
   ]
 }

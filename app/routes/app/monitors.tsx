@@ -8,7 +8,8 @@ import { relativeTime } from "~/lib/format";
 import { getDb, getEnv, requireAuth, requireRole } from "~/lib/server";
 import { monitors, relays } from "@server/db/schema";
 import { getProbe, probeAddress } from "@server/probes/registry";
-import { deleteMonitor, runnerStub, syncMonitor } from "@server/services/monitors";
+import { deleteMonitor, syncMonitor } from "@server/services/monitors";
+import { checkNow } from "@server/services/runner";
 import type { ProbeResult } from "@server/probes/types";
 
 export const meta: Route.MetaFunction = () => [{ title: "Monitors — Pylon" }];
@@ -47,7 +48,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!m) throw data("Monitor not found", { status: 404 });
   switch (intent) {
     case "check": {
-      const r = await runnerStub(env, m.id).check().catch((e: Error) => ({ result: { ok: false, error: e.message } as ProbeResult, status: m.status }));
+      const r = await checkNow(env, m).catch((e: Error) => ({ result: { ok: false, error: e.message } as ProbeResult, status: m.status }));
       return { checked: id, result: r.result };
     }
     case "pause":

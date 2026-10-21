@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Route } from "./+types/push";
 import { getDb, getEnv, json } from "~/lib/server";
 import { monitors } from "@server/db/schema";
-import { runnerStub } from "@server/services/monitors";
+import { recordResult } from "@server/services/runner";
 import type { ProbeResult } from "@server/probes/types";
 import { rateLimit } from "@server/lib/ratelimit";
 
@@ -36,7 +36,7 @@ async function handle(request: Request, token: string, context: Route.LoaderArgs
   }
   const ok = status !== "down" && status !== "fail" && status !== "0";
   const result: ProbeResult = { ok, latencyMs: Number.isFinite(latencyMs) ? latencyMs : undefined, message: msg || (ok ? "Heartbeat received" : undefined), error: ok ? undefined : msg || "Reported down", data: Object.keys(data).length ? data : undefined };
-  const newStatus = await runnerStub(env, m.id).ingest(result, "push");
+  const newStatus = (await recordResult(env, m.id, result, "push")) ?? "pending";
   return json({ ok: true, status: newStatus }, { headers: CORS });
 }
 

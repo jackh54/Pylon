@@ -150,14 +150,14 @@ function Marketing({ user, probes, plans, billing }: MarketingProps) {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
               { icon: <Gamepad2 />, title: "Game-native monitoring", body: "Server List Ping, A2S, RakNet, RCON, WebRCON and panel APIs. Player counts, versions, maps, TPS and FPS on your status page — not just \"HTTP 200\"." },
-              { icon: <Zap />, title: "Fast everywhere", body: "Rendered at the edge on Cloudflare Workers, cached for 30 seconds, updated live over WebSockets. Pages weigh a few kilobytes of JavaScript." },
+              { icon: <Zap />, title: "Fast everywhere", body: "Rendered at the edge on Cloudflare Workers, cached for 20 seconds, refreshed live while open. Pages weigh a few kilobytes of JavaScript." },
               { icon: <Radio />, title: "Relays for anything", body: "A tiny Node relay runs on any box and adds UDP protocols, LAN hosts and 300+ GameDig games. Multiple regions, one dashboard." },
               { icon: <HeartPulse />, title: "Heartbeats & push metrics", body: "Cron jobs, plugins, bots and agents just call a URL. Attach JSON like players or tps and it shows up on the page." },
               { icon: <Siren />, title: "Incidents & maintenance", body: "Automatic incidents when things go down, manual updates with Markdown, scheduled maintenance windows, subscriber emails and RSS." },
               { icon: <Bell />, title: "Alerts where players are", body: "Discord, Slack, Telegram, email and signed webhooks. Per-monitor routing with sane defaults." },
               { icon: <Palette />, title: "Deeply customizable", body: "Themes, accent colors, logos, connect-address hero with copy button, custom CSS, sections, custom domains and password-protected pages." },
               { icon: <Bot />, title: "AI- and SEO-first", body: "Server-rendered HTML with JSON-LD, sitemaps and OG images. Every page has a Markdown twin, llms.txt, a JSON API and an MCP endpoint for agents." },
-              { icon: <Layers />, title: "Yours to run", body: "AGPL-3.0. Deploy to your own Cloudflare account in minutes: D1, Durable Objects and R2 — all within the free tier for most communities." },
+              { icon: <Layers />, title: "Yours to run", body: "AGPL-3.0. Deploy to your own Cloudflare account in minutes: Workers, D1 and R2, with no per-monitor servers to pay for." },
             ].map((f) => (
               <div key={f.title} className="card p-5">
                 <div className="flex size-9 items-center justify-center rounded-lg bg-accent/15 text-accent [&>svg]:size-5">{f.icon}</div>

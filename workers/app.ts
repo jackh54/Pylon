@@ -2,14 +2,14 @@ import { createRequestHandler, RouterContextProvider } from "react-router";
 import { eq } from "drizzle-orm";
 import { cloudflareContext } from "../app/lib/context";
 import { createDb } from "../server/db";
-import { channels, statusPages } from "../server/db/schema";
-import { reconcileMonitors, runRetention } from "../server/services/cron";
+import { channels } from "../server/db/schema";
+import { runMinute, runRetention } from "../server/services/cron";
 import { pageForHost, trustedEdgeHost } from "../server/services/domains";
 import { sendToChannel, type NotifySecrets } from "../server/notify";
 import type { NotifyJob } from "../server/notify/dispatch";
 
+// retired; kept until its stored history has been copied to D1 (see server/services/scheduler.ts)
 export { MonitorRunner } from "../server/do/monitor-runner";
-export { LiveHub } from "../server/do/live-hub";
 
 const serverBuild = () => import("virtual:react-router/server-build");
 
@@ -33,7 +33,7 @@ async function getBuildVersion(): Promise<string> {
  * What a status page's custom domain may serve. Everything else (dashboard, auth, docs, API)
  * redirects to the app host. `.data` suffixes are React Router data requests for the same pages.
  */
-const CUSTOM_DOMAIN_PAGE = /^\/(?:|incidents|incidents\/[^/]+|status\.json|status\.md|feed\.xml|badge\.svg|og\.png|embed|subscribe|(?:confirm|unsubscribe)\/[^/]+|live|robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|site\.webmanifest|favicon\.svg|apple-touch-icon\.png|__manifest)$/;
+const CUSTOM_DOMAIN_PAGE = /^\/(?:|incidents|incidents\/[^/]+|status\.json|status\.md|feed\.xml|badge\.svg|og\.png|embed|subscribe|(?:confirm|unsubscribe)\/[^/]+|robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|site\.webmanifest|favicon\.svg|apple-touch-icon\.png|__manifest)$/;
 const CUSTOM_DOMAIN_PREFIX = ["/assets/", "/uploads/", "/.well-known/", "/cdn-cgi/"];
 const DEV_PREFIX = ["/@", "/node_modules/", "/app/", "/__"];
 
@@ -54,6 +54,10 @@ export default {
     const url = new URL(incoming.url);
     const appHost = safeHost(env.APP_URL);
 
+    // Tabs opened before live updates moved to polling keep retrying the old WebSocket; answer
+    // cheaply instead of rendering a 404 page each time. They pick up the new build on reload.
+    if (/^\/(?:s\/[a-z0-9-]+\/)?live$/.test(url.pathname)) return new Response("Gone", { status: 410 });
+
     // --- who is this request for? A trusted edge proxy (deploy/edge) forwards the customer's hostname.
     const edgeHost = trustedEdgeHost(incoming, env);
     const headers = new Headers(incoming.headers);
@@ -65,7 +69,6 @@ export default {
     // --- custom domains
     let customDomainSlug: string | undefined;
     let customDomainFavicon: string | undefined;
-    let pageId: string | undefined;
     const foreignHost = edgeHost ?? (url.host !== appHost && !isLocalHost(url.hostname) ? url.hostname.toLowerCase() : null);
     if (foreignHost) {
       const page = await pageForHost(createDb(env.DB), foreignHost);
@@ -73,7 +76,6 @@ export default {
         customDomainSlug = page.slug;
         // fall back to the logo: most people upload one and expect it as the tab icon too
         customDomainFavicon = page.faviconUrl ?? page.logoUrl ?? undefined;
-        pageId = page.id;
         if (!allowedOnCustomDomain(url.pathname)) {
           return Response.redirect(`${env.APP_URL.replace(/\/$/, "")}${url.pathname}${url.search}`, request.method === "GET" || request.method === "HEAD" ? 302 : 307);
         }
@@ -96,19 +98,6 @@ export default {
         next.pathname = path;
         request = new Request(next, request);
       }
-    }
-
-    // --- live updates: WebSocket straight into the page's LiveHub
-    const live = path.match(/^\/s\/([a-z0-9-]+)\/live$/);
-    if (live || (customDomainSlug && path === "/live")) {
-      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected WebSocket", { status: 426 });
-      let hubId = pageId;
-      if (live) {
-        const page = await createDb(env.DB).select({ id: statusPages.id, published: statusPages.published }).from(statusPages).where(eq(statusPages.slug, live[1]!)).get();
-        hubId = page?.published ? page.id : undefined;
-      }
-      if (!hubId) return new Response("Not found", { status: 404 });
-      return env.LIVE.get(env.LIVE.idFromName(hubId)).fetch(request);
     }
 
     // --- edge cache for public, anonymous status content (keyed by the real hostname)
@@ -158,12 +147,9 @@ export default {
     }
   },
 
-  async scheduled(controller, env, ctx) {
-    if (controller.cron === "0 3 * * *") {
-      ctx.waitUntil(runRetention(env));
-    } else {
-      ctx.waitUntil(reconcileMonitors(env).then((r) => console.log(`[cron] reconciled ${r.resynced}/${r.checked} stale monitors, activated ${r.domains} custom domains`)));
-    }
+  async scheduled(controller, env) {
+    if (controller.cron === "0 3 * * *") await runRetention(env);
+    else await runMinute(env, controller.scheduledTime);
   },
 } satisfies ExportedHandler<Env, NotifyJob>;
 

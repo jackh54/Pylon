@@ -13,7 +13,6 @@ All public endpoints are CORS-enabled and cached at the edge for 30 seconds. The
 | `GET /s/{slug}/badge.svg` | Shields-style badge. `?players` for the online count |
 | `GET /s/{slug}/og.png` | Open Graph image |
 | `GET /s/{slug}/embed` | Compact iframe widget |
-| `WS /s/{slug}/live` | WebSocket stream of monitor updates |
 
 ## Authenticated (API key)
 

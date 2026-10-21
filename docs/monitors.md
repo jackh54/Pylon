@@ -66,5 +66,5 @@ Resolves via 1.1.1.1 DoH. Catches expired domains and broken SRV records before 
 
 - A check that fails increments a counter; the monitor flips to **down** after *Failures before down* consecutive failures.
 - A successful check with latency above *Degraded above* marks it **degraded**.
-- Transitions write an event, open/resolve automatic incidents on every status page showing the monitor, notify channels, and push a live update to open browsers.
-- Raw checks are kept for 30 days inside the monitor's Durable Object; daily rollups (uptime %, latency, peak players, downtime) are kept for 400 days.
+- Transitions write an event, open/resolve automatic incidents on every status page showing the monitor, and notify channels. Open status pages pick the change up within about 20 seconds.
+- Raw checks are kept for 30 days in D1; daily rollups (uptime %, latency, peak players, downtime) are kept for 400 days.

@@ -2,9 +2,10 @@
  * Pylon database schema (Cloudflare D1 / SQLite via Drizzle).
  *
  * Design notes:
- * - Raw heartbeats (one row per check) live inside each monitor's Durable Object SQLite,
- *   not in D1. D1 only stores the current snapshot on `monitors` plus per-day rollups in
- *   `daily_stats`. This keeps D1 write volume tiny and lets a status page render 90 days of
+ * - Checks are scheduled by a once-a-minute cron (server/services/scheduler.ts); there are no
+ *   Durable Objects. A check writes three rows: the raw `heartbeats` row (kept 30 days), the
+ *   snapshot + runner state on `monitors`, and the claim that schedules the next check. Per-day
+ *   rollups in `daily_stats` are flushed every 5 minutes, so a status page renders 90 days of
  *   uptime bars from a handful of rows.
  * - All timestamps are unix epoch milliseconds (integer) for cheap comparisons.
  * - JSON columns are typed through `$type<>()` and validated with zod at the boundary.
@@ -127,11 +128,51 @@ export const monitors = sqliteTable("monitors", {
   lastData: text("last_data", { mode: "json" }).$type<MonitorSnapshot>(),
   /** secret for push/heartbeat monitors */
   pushToken: text("push_token"),
+  /** Edge monitors: when the scheduler runs the next check. Push/relay: when the watchdog fires. null = as soon as possible. */
+  nextCheckAt: integer("next_check_at"),
+  /** Failure counter and today's not-yet-flushed rollup, owned by server/services/runner.ts. */
+  runnerState: text("runner_state", { mode: "json" }).$type<RunnerState>(),
+  /** Raw history still waiting to be copied out of the retired MonitorRunner Durable Object. */
+  legacyHistory: integer("legacy_history", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at").notNull().default(now()),
   updatedAt: integer("updated_at").notNull().default(now()),
 }, (t) => [index("monitors_org_idx").on(t.orgId), uniqueIndex("monitors_push_token_idx").on(t.pushToken)]);
 
-/** One row per monitor per UTC day. Written by the monitor's Durable Object. */
+export interface DayAcc {
+  day: string;
+  checks: number;
+  failures: number;
+  degraded: number;
+  latencySum: number;
+  latencyMax: number;
+  playersPeak: number;
+  playersSum: number;
+  downtimeSec: number;
+}
+
+export interface RunnerState {
+  consecutiveFails: number;
+  /** last result that really arrived from a push or relay (not a watchdog failure) */
+  lastHeartbeatAt: number | null;
+  lastFlushAt: number;
+  acc: DayAcc;
+}
+
+/**
+ * One row per check, kept 30 days. WITHOUT ROWID (see drizzle/0002) so the primary key is the
+ * table itself: an insert writes one row instead of a row plus an index entry.
+ */
+export const heartbeats = sqliteTable("heartbeats", {
+  monitorId: text("monitor_id").notNull().references(() => monitors.id, { onDelete: "cascade" }),
+  ts: integer("ts").notNull(),
+  ok: integer("ok", { mode: "boolean" }).notNull(),
+  status: text("status").$type<MonitorStatus>().notNull(),
+  latency: integer("latency"),
+  message: text("message"),
+  data: text("data", { mode: "json" }).$type<MonitorSnapshot>(),
+}, (t) => [primaryKey({ columns: [t.monitorId, t.ts] })]);
+
+/** One row per monitor per UTC day. Flushed from `monitors.runner_state` by the runner. */
 export const dailyStats = sqliteTable("daily_stats", {
   monitorId: text("monitor_id").notNull().references(() => monitors.id, { onDelete: "cascade" }),
   /** YYYY-MM-DD (UTC) */

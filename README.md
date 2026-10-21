@@ -34,7 +34,7 @@ Pylon is that page. It runs on Cloudflare's free tier, renders at the edge in a 
 - **No-limit integrations** — *Relays* (a 200-line Node service) add UDP protocols, LAN hosts and 300+ GameDig games. *Heartbeats* let plugins, cron jobs, bots and agents push status **and metrics** (`players`, `tps`, anything) with one HTTP call.
 - **Status pages players love** — connect address with copy button, live player totals, per-component chips (players / version / map / latency), 90-day uptime bars with downtime and peak-player tooltips, sections, incidents with Markdown updates, scheduled maintenance, subscribers (email/Discord/webhook) and RSS.
 - **Deeply customizable** — accent color, light/dark/system, corner radius, bar/dot history, font, logo upload (R2), banner, links, custom CSS, custom domains, password protection.
-- **Live** — hibernating WebSockets per page push every check to open browsers; falls back to polling.
+- **Live** — open pages poll their edge-cached `status.json`, so a page with thousands of viewers costs a handful of Worker runs.
 - **Alerts** — Discord (rich embeds), Slack, Telegram, email (Resend), signed webhooks. Default channels + per-monitor routing. Automatic incidents on down/recovery. Delivery goes through a Cloudflare Queue with retries when available.
 - **Fast** — SSR on Cloudflare Workers, edge-cached for 30 s with stale-while-revalidate, a few KB of JS, self-hosted font, zero layout shift.
 - **SEO** — canonical URLs, Open Graph + Twitter cards with generated OG images, JSON-LD (`WebSite`, `Organization`, `ItemList`, `Event`, `NewsArticle`, `BreadcrumbList`), sitemap, RSS, badges, per-page `noindex`.
@@ -71,18 +71,17 @@ Details and the manual steps for both plans: [docs/self-hosting.md](docs/self-ho
                  │        │           daily_stats (uptime rollups)                  │
                  │   R2 ── uploads        Cache API ── public pages (30 s)           │
                  │                                                                   │
-                 │   Durable Object  MonitorRunner ×N   (alarm every N s,            │
-                 │      ├─ runs probe on the edge   OR   waits for push/relay        │
-                 │      ├─ SQLite: raw checks (30 d)                                 │
-                 │      └─ on change → events · auto-incidents · notify · broadcast  │
-                 │   Durable Object  LiveHub ×pages    (hibernating WebSockets)      │
+                 │   Cron every minute  (stays up ~50 s, looks for due checks / 5 s) │
+                 │      ├─ runs edge probes   OR   watchdogs push/relay monitors     │
+                 │      ├─ D1: raw checks (30 d) + snapshot + runner state           │
+                 │      └─ on change → events · auto-incidents · notify · purge      │
                  └───────────────────────────────────────────────────────────────────┘
  Relay (Node, anywhere) ── GET /api/relay/config · POST /api/relay/results
  Anything            ── GET|POST /api/push/<token>?status=up  {players, tps…}
 ```
 
 - **`server/probes/`** — the probe registry. Each probe declares a zod schema, UI fields, where it can run and a `run()` implementation. Adding a game is one file.
-- **`server/do/monitor-runner.ts`** — scheduling and state machine. One Durable Object per monitor keeps D1 writes tiny and scales linearly.
+- **`server/services/scheduler.ts`** and **`runner.ts`** — scheduling and the state machine. A once-a-minute cron claims due monitors in D1 and runs them; no Durable Objects, so nothing is billed per monitor.
 - **`app/routes/`** — React Router v8 routes: marketing, docs, auth, dashboard (`/app`), public status pages (`/s/:slug`), SEO/AI endpoints and the API.
 - **`relay/`** — the relay runner (GameDig).
 
@@ -90,8 +89,8 @@ Details and the manual steps for both plans: [docs/self-hosting.md](docs/self-ho
 
 ```
 app/            React Router app (routes, components, styles)
-server/         Server-only code: db schema, probes, Durable Objects, auth, notifications, services
-workers/app.ts  Worker entry: custom domains, WebSocket upgrades, edge cache, cron, DO exports
+server/         Server-only code: db schema, probes, scheduler, auth, notifications, services
+workers/app.ts  Worker entry: custom domains, edge cache, cron, alert queue
 drizzle/        D1 migrations (drizzle-kit)
 docs/           Markdown docs, rendered at /docs and bundled into llms-full.txt
 relay/          pylon-relay package
@@ -127,7 +126,7 @@ deploy/edge/    optional Caddy edge proxy for customer custom domains (on-demand
 
 ## Roadmap
 
-- Multi-region edge checks with per-region latency (Durable Object location hints)
+- Multi-region edge checks with per-region latency
 - Player-count charts on public pages, per-component incident timelines
 - Stripe billing for the hosted service (plans and limits are already enforced; `BILLING_URL` and the admin page bridge the gap)
 - Native Go agent for host metrics (CPU/RAM/disk) using the push API

@@ -1,6 +1,6 @@
 # Status pages
 
-Each status page is a server-rendered, edge-cached HTML document with live updates over WebSockets. Pages weigh a few kilobytes of JavaScript and work without it.
+Each status page is a server-rendered, edge-cached HTML document that keeps itself current by polling its edge-cached `status.json` while the tab is open. Pages weigh a few kilobytes of JavaScript and work without it.
 
 ## Structure
 

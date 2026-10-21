@@ -48,8 +48,8 @@ async function main() {
   let plan = typeof flag("plan") === "string" ? flag("plan") : undefined;
   if (!plan) {
     log("Which Cloudflare Workers plan is this account on?");
-    log(`  ${c.bold("paid")}  $5/mo — Queues for retried alerts, 50M D1 writes/mo (~1,000 monitors), 30 s CPU`);
-    log(`  ${c.bold("free")}  $0    — no Queues (alerts sent inline), 100k D1 writes/day (~60 monitors)`);
+    log(`  ${c.bold("paid")}  $5/mo — Queues for retried alerts, 50M D1 writes/mo (~350 monitors at 60 s), 30 s CPU`);
+    log(`  ${c.bold("free")}  $0    — no Queues (alerts sent inline), 100k D1 writes/day (~20 monitors at 60 s)`);
     plan = await ask("Plan [paid/free]", "paid");
   }
   plan = plan.toLowerCase() === "free" ? "free" : "paid";

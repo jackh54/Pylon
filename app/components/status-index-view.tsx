@@ -64,7 +64,8 @@ function IncidentCard({ inc, basePath, now }: { inc: PublicIncident; basePath: s
 
 export function StatusIndexView() {
   const { status: initial, basePath, site } = useStatusLayout();
-  const { updates, connected } = useLiveStatus(basePath);
+  const known = Object.fromEntries(initial.components.flatMap((c) => (c.monitor ? [[c.monitor.id, c.monitor.status]] : [])));
+  const { updates, connected } = useLiveStatus(basePath, known);
   const [now, setNow] = useState(initial.generatedAt);
   useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(t); }, []);
 
@@ -72,7 +73,7 @@ export function StatusIndexView() {
   const components = initial.components.map((c) => {
     const u = c.monitor ? updates[c.monitor.id] : undefined;
     if (!u || !c.monitor) return c;
-    return { ...c, state: c.state === "maintenance" ? c.state : componentState(u.status, false), monitor: { ...c.monitor, status: u.status, lastLatencyMs: u.latencyMs, lastCheckedAt: u.checkedAt, data: u.data, lastMessage: u.message } };
+    return { ...c, state: c.state === "maintenance" ? c.state : componentState(u.status, false), monitor: { ...c.monitor, status: u.status, lastLatencyMs: u.latencyMs, lastCheckedAt: u.checkedAt ?? c.monitor.lastCheckedAt, data: u.data, lastMessage: u.message } };
   });
   const s = initial;
   const overallTone = toneFor(s.overall.state);

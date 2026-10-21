@@ -11,7 +11,6 @@ import type { StatusPageTheme } from "@server/db/schema";
 import { newId } from "@server/lib/ids";
 import { hashPassword, pbkdf2Iterations } from "@server/auth/password";
 import { getProbe } from "@server/probes/registry";
-import { syncMonitorsForPage } from "@server/services/monitors";
 import { purgePageCache } from "@server/services/cache";
 import { isHosted, planFor, upgradeHint } from "@server/plans";
 import { checkDomainDns, edgeConfig, normalizeHostname, setVerified } from "@server/services/domains";
@@ -182,7 +181,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       const sectionId = str(form, "sectionId") || null;
       const max = await db.select({ m: sql<number>`coalesce(max(${pageComponents.position}), -1)` }).from(pageComponents).where(eq(pageComponents.pageId, page.id)).get();
       await db.insert(pageComponents).values({ id: newId("cmp"), pageId: page.id, sectionId, monitorId: mon?.id ?? null, name, position: (max?.m ?? -1) + 1 });
-      await syncMonitorsForPage(env, db, page.id);
       return ok("Component added", "components");
     }
     case "component-update": {
@@ -196,12 +194,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         name: str(form, "name") || "Component", description: str(form, "description") || null, sectionId: str(form, "sectionId") || null, monitorId,
         display: { showLatency: bool(form, "showLatency"), showPlayers: bool(form, "showPlayers"), showVersion: bool(form, "showVersion"), showHistory: bool(form, "showHistory"), countInTotal: bool(form, "countInTotal"), fields: str(form, "fields").split(",").map((s) => s.trim()).filter(Boolean) },
       }).where(and(eq(pageComponents.id, id), eq(pageComponents.pageId, page.id)));
-      await syncMonitorsForPage(env, db, page.id);
       return ok("Component saved", "components");
     }
     case "component-delete": {
       await db.delete(pageComponents).where(and(eq(pageComponents.id, str(form, "id")), eq(pageComponents.pageId, page.id)));
-      await syncMonitorsForPage(env, db, page.id);
       return ok("Component removed", "components");
     }
     case "component-move": {

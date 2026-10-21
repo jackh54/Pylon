@@ -11,7 +11,8 @@ import { dailyStats, events, incidents, monitors, pageComponents, statusPages } 
 import { DAY, HOUR, MINUTE, lastDays, utcDay } from "@server/lib/time";
 import { randomToken } from "@server/lib/ids";
 import { getProbe, probeAddress } from "@server/probes/registry";
-import { deleteMonitor, runnerStub, syncMonitor } from "@server/services/monitors";
+import { deleteMonitor, syncMonitor } from "@server/services/monitors";
+import { checkNow, forgetDay, monitorBuckets, monitorHistory } from "@server/services/runner";
 import type { ProbeResult } from "@server/probes/types";
 
 export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: `${loaderData?.monitor.name ?? "Monitor"} — Pylon` }];
@@ -25,16 +26,14 @@ const RANGES: Record<string, { span: number; bucket: number; label: string }> = 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const auth = requireAuth(context);
   const db = getDb(context);
-  const env = getEnv(context);
   const m = await db.select().from(monitors).where(and(eq(monitors.id, params.id), eq(monitors.orgId, auth.org.id))).get();
   if (!m) throw data("Monitor not found", { status: 404 });
   const rangeKey = new URL(request.url).searchParams.get("range") ?? "24h";
   const range = RANGES[rangeKey] ?? RANGES["24h"]!;
   const now = Date.now();
-  const stub = runnerStub(env, m.id);
   const [history, buckets, stats, evs, pages] = await Promise.all([
-    stub.history({ limit: 40, sinceMs: now - 30 * DAY }).catch(() => []),
-    stub.buckets({ sinceMs: now - range.span, bucketMs: range.bucket }).catch(() => []),
+    monitorHistory(db, m.id, { limit: 40, sinceMs: now - 30 * DAY }),
+    monitorBuckets(db, m.id, { sinceMs: now - range.span, bucketMs: range.bucket }),
     db.select().from(dailyStats).where(and(eq(dailyStats.monitorId, m.id), gte(dailyStats.day, lastDays(30)[0]!))).all(),
     db.select().from(events).where(eq(events.monitorId, m.id)).orderBy(desc(events.createdAt)).limit(20).all(),
     db.select({ id: statusPages.id, name: statusPages.name, slug: statusPages.slug }).from(pageComponents).innerJoin(statusPages, eq(statusPages.id, pageComponents.pageId)).where(eq(pageComponents.monitorId, m.id)).all(),
@@ -73,7 +72,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const intent = String(intentForm.get("intent") ?? "");
   switch (intent) {
     case "check": {
-      const r = await runnerStub(env, m.id).check().catch((e: Error) => ({ result: { ok: false, error: e.message } as ProbeResult, status: m.status }));
+      const r = await checkNow(env, m).catch((e: Error) => ({ result: { ok: false, error: e.message } as ProbeResult, status: m.status }));
       return { result: r.result };
     }
     case "pause": await db.update(monitors).set({ enabled: false, status: "paused" }).where(eq(monitors.id, m.id)); await syncMonitor(env, db, m.id); return { ok: true };
@@ -83,7 +82,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       const day = String((await Promise.resolve(intentForm)).get("day") ?? "") || utcDay();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Pick a date" };
       const start = Date.parse(`${day}T00:00:00Z`);
-      const result = await runnerStub(env, m.id).forgetDay(day).catch((e: Error) => ({ error: e.message }));
+      const result = await forgetDay(db, m.id, day).catch((e: Error) => ({ error: e.message }));
       if (result && "error" in result) return { error: result.error };
       // the transitions and any incident opened by them are part of the same false alarm
       await db.batch([
