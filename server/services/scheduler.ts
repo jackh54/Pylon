@@ -1,8 +1,7 @@
 import { and, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { createDb } from "../db";
-import { heartbeats, monitors, type Monitor } from "../db/schema";
+import { monitors, type Monitor } from "../db/schema";
 import { SECOND } from "../lib/time";
-import type { LegacyHeartbeat, LegacyRunnerStub } from "../do/monitor-runner";
 import type { ProbeResult } from "../probes/types";
 import { executeProbe, recordResult } from "./runner";
 
@@ -127,71 +126,4 @@ function semaphore(max: number) {
       queue.shift()?.();
     }
   };
-}
-
-/* -------------------------------------------------- Durable Object retirement */
-
-const EXPORT_PAGE = 2000;
-/** D1 binds at most 100 parameters per statement; a heartbeat row has 7. */
-const ROWS_PER_INSERT = 14;
-
-/**
- * One-off: copy each monitor's raw history out of its retired MonitorRunner Durable Object into
- * D1, then wipe the object. Progress lives in the object itself (exported rows are deleted), so
- * an invocation that runs out of time resumes where it stopped. Returns rows copied.
- */
-export async function importLegacyHistory(env: Env, deadline: number): Promise<number> {
-  const ns = (env as unknown as { MONITOR?: DurableObjectNamespace }).MONITOR;
-  if (!ns) return 0;
-  const db = createDb(env.DB);
-  // random order so a monitor that keeps failing cannot starve the others
-  const pending = await db.select({ id: monitors.id }).from(monitors).where(eq(monitors.legacyHistory, true)).orderBy(sql`random()`).limit(10).all();
-  let copied = 0;
-  for (const { id } of pending) {
-    if (Date.now() >= deadline) break;
-    try {
-      const stub = ns.get(ns.idFromName(id)) as unknown as LegacyRunnerStub;
-      let finished = false;
-      while (Date.now() < deadline) {
-        const rows = await stub.exportHeartbeats(EXPORT_PAGE);
-        if (rows.length) {
-          await insertLegacyRows(db, id, rows);
-          await stub.dropHeartbeats(rows[rows.length - 1]!.id);
-          copied += rows.length;
-        }
-        if (rows.length < EXPORT_PAGE) { finished = true; break; }
-      }
-      if (!finished) break;
-      await stub.retire();
-      await db.update(monitors).set({ legacyHistory: false }).where(eq(monitors.id, id));
-      console.log(`[legacy] imported history for ${id}`);
-    } catch (e) {
-      // one broken object must not hold up the rest; it is retried next minute
-      console.error(`[legacy] import for ${id} failed`, e);
-    }
-  }
-  return copied;
-}
-
-async function insertLegacyRows(db: ReturnType<typeof createDb>, monitorId: string, rows: LegacyHeartbeat[]): Promise<void> {
-  const statements = [];
-  for (let i = 0; i < rows.length; i += ROWS_PER_INSERT) {
-    statements.push(db.insert(heartbeats).values(rows.slice(i, i + ROWS_PER_INSERT).map((r) => ({
-      monitorId,
-      ts: r.ts,
-      ok: !!r.ok,
-      status: r.status as Monitor["status"],
-      latency: r.latency,
-      message: r.message,
-      data: r.data ? safeJson(r.data) : null,
-    }))).onConflictDoNothing());
-  }
-  for (let i = 0; i < statements.length; i += 50) {
-    const chunk = statements.slice(i, i + 50);
-    await db.batch(chunk as unknown as Parameters<typeof db.batch>[0]);
-  }
-}
-
-function safeJson(s: string): Record<string, unknown> | null {
-  try { return JSON.parse(s) as Record<string, unknown>; } catch { return null; }
 }

@@ -54,16 +54,12 @@
       "bucket_name": "pylon-uploads"
     }
   ],
-  // Retired: monitors used to run in Durable Objects. MONITOR stays bound only until the cron has
-  // copied every object's history into D1 (no monitors.legacy_history left), then a v3 migration deletes it.
-  "durable_objects": {
-    "bindings": [
-      { "name": "MONITOR", "class_name": "MonitorRunner" }
-    ]
-  },
+  // Monitors used to run in Durable Objects; their history now lives in D1 and the classes are gone.
+  // The migrations stay so existing deployments replay them in order.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["MonitorRunner", "LiveHub"] },
-    { "tag": "v2", "deleted_classes": ["LiveHub"] }
+    { "tag": "v2", "deleted_classes": ["LiveHub"] },
+    { "tag": "v3", "deleted_classes": ["MonitorRunner"] }
   ],
   "triggers": {
     // every minute: run due checks (the invocation stays up ~50 s for sub-minute intervals),

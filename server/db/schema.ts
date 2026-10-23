@@ -132,8 +132,6 @@ export const monitors = sqliteTable("monitors", {
   nextCheckAt: integer("next_check_at"),
   /** Failure counter and today's not-yet-flushed rollup, owned by server/services/runner.ts. */
   runnerState: text("runner_state", { mode: "json" }).$type<RunnerState>(),
-  /** Raw history still waiting to be copied out of the retired MonitorRunner Durable Object. */
-  legacyHistory: integer("legacy_history", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at").notNull().default(now()),
   updatedAt: integer("updated_at").notNull().default(now()),
 }, (t) => [index("monitors_org_idx").on(t.orgId), uniqueIndex("monitors_push_token_idx").on(t.pushToken)]);

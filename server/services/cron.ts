@@ -1,16 +1,15 @@
 import { and, eq, lt } from "drizzle-orm";
 import { createDb } from "../db";
 import { events, dailyStats, heartbeats, monitors, orgInvites, sessions } from "../db/schema";
-import { DAY, MINUTE, SECOND } from "../lib/time";
+import { DAY, MINUTE } from "../lib/time";
 import { RAW_RETENTION_MS } from "./runner";
-import { importLegacyHistory, runSchedule } from "./scheduler";
+import { runSchedule } from "./scheduler";
 import { recheckVerifiedDomains, releaseStaleClaims, verifyPendingDomains } from "./domains";
 
 /** Every minute: run due checks and watchdogs; every 5 minutes also activate custom domains. */
 export async function runMinute(env: Env, scheduledTime: number): Promise<void> {
   const tasks: Promise<string>[] = [
     runSchedule(env, scheduledTime).then((r) => `${r.checks} checks, ${r.missed} missed heartbeats`),
-    importLegacyHistory(env, scheduledTime + 40 * SECOND).then((n) => (n ? `${n} legacy checks imported` : "")),
   ];
   if (Math.floor(scheduledTime / MINUTE) % 5 === 0) {
     tasks.push(verifyPendingDomains(env, createDb(env.DB)).then((n) => (n ? `${n} custom domains activated` : "")));

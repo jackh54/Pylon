@@ -24,12 +24,10 @@ interface __BaseEnv_Env {
 	RESEND_API_KEY: string;
 	EMAIL_FROM: string;
 	EDGE_SECRET: string;
-	MONITOR: DurableObjectNamespace<import("./workers/app").MonitorRunner>;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
 		mainModule: typeof import("./workers/app");
-		durableNamespaces: "MonitorRunner";
 	}
 	interface Env extends __BaseEnv_Env {}
 }

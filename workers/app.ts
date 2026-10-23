@@ -8,8 +8,6 @@ import { pageForHost, trustedEdgeHost } from "../server/services/domains";
 import { sendToChannel, type NotifySecrets } from "../server/notify";
 import type { NotifyJob } from "../server/notify/dispatch";
 
-// retired; kept until its stored history has been copied to D1 (see server/services/scheduler.ts)
-export { MonitorRunner } from "../server/do/monitor-runner";
 
 const serverBuild = () => import("virtual:react-router/server-build");
 
