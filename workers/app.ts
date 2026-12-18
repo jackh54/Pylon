@@ -31,7 +31,7 @@ async function getBuildVersion(): Promise<string> {
  * What a status page's custom domain may serve. Everything else (dashboard, auth, docs, API)
  * redirects to the app host. `.data` suffixes are React Router data requests for the same pages.
  */
-const CUSTOM_DOMAIN_PAGE = /^\/(?:|incidents|incidents\/[^/]+|status\.json|status\.md|feed\.xml|badge\.svg|og\.png|embed|subscribe|(?:confirm|unsubscribe)\/[^/]+|robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|site\.webmanifest|favicon\.svg|apple-touch-icon\.png|__manifest)$/;
+const CUSTOM_DOMAIN_PAGE = /^\/(?:|incidents|incidents\/[^/]+|maintenance\/[^/]+|status\.json|status\.md|feed\.xml|badge\.svg|og\.png|embed|subscribe|(?:confirm|unsubscribe)\/[^/]+|robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|site\.webmanifest|favicon\.svg|apple-touch-icon\.png|__manifest)$/;
 const CUSTOM_DOMAIN_PREFIX = ["/assets/", "/uploads/", "/.well-known/", "/cdn-cgi/"];
 const DEV_PREFIX = ["/@", "/node_modules/", "/app/", "/__"];
 
