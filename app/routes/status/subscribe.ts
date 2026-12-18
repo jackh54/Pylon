@@ -5,6 +5,7 @@ import { resolvePublicPage } from "~/lib/public.server";
 import { subscribers } from "@server/db/schema";
 import { newId, randomToken } from "@server/lib/ids";
 import { clientIp, rateLimit } from "@server/lib/ratelimit";
+import { emailConfigured, sendEmail, type EmailEnv } from "@server/notify/email";
 
 export async function action({ params, request, context }: Route.ActionArgs) {
   const ctx = await resolvePublicPage(context, request, params);
@@ -15,7 +16,6 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   const form = await request.formData();
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const webhook = String(form.get("webhook") ?? "").trim();
-  const secrets = env as unknown as { RESEND_API_KEY?: string; EMAIL_FROM?: string };
   if (webhook) {
     if (!/^https:\/\//.test(webhook)) return json({ ok: false, message: "Webhook must be an https URL." }, { status: 400 });
     const kind = /discord(app)?\.com\/api\/webhooks\//.test(webhook) ? "discord" : "webhook";
@@ -23,16 +23,17 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     return json({ ok: true, message: "Webhook subscribed." });
   }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false, message: "Enter a valid email address." }, { status: 400 });
+  if (!emailConfigured(env as unknown as EmailEnv)) return json({ ok: false, message: "Email updates aren't available for this page yet." }, { status: 503 });
   const existing = await db.select().from(subscribers).where(and(eq(subscribers.pageId, ctx.page.id), eq(subscribers.target, email))).get();
-  const token = existing?.token ?? randomToken(24);
-  if (!existing) await db.insert(subscribers).values({ id: newId("sub"), pageId: ctx.page.id, kind: "email", target: email, confirmed: !secrets.RESEND_API_KEY, token });
-  if (!secrets.RESEND_API_KEY) return json({ ok: true, message: "Subscribed. You'll get an email when incidents are posted." });
   if (existing?.confirmed) return json({ ok: true, message: "You're already subscribed." });
-  exec.waitUntil(fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${secrets.RESEND_API_KEY}` },
-    body: JSON.stringify({ from: secrets.EMAIL_FROM || "Pylon <onboarding@resend.dev>", to: [email], subject: `Confirm your subscription to ${ctx.page.name} status`, text: `Click to confirm: ${ctx.site}/confirm/${token}\n\nIf you didn't request this, ignore this email.` }),
-  }).catch(() => {}));
+  const token = existing?.token ?? randomToken(24);
+  if (!existing) await db.insert(subscribers).values({ id: newId("sub"), pageId: ctx.page.id, kind: "email", target: email, confirmed: false, token });
+  exec.waitUntil(sendEmail(env as unknown as EmailEnv, {
+    to: email,
+    fromName: ctx.page.name,
+    subject: `Confirm your subscription to ${ctx.page.name} status`,
+    text: `Confirm you want email updates when ${ctx.page.name} has an incident or scheduled maintenance:\n${ctx.site}/confirm/${token}\n\nIf you didn't ask for this, ignore this email.`,
+  }).catch((e) => console.error(`[subscribe ${ctx.page.id}] confirmation email failed`, e)));
   return json({ ok: true, message: "Check your inbox to confirm your subscription." });
 }
 

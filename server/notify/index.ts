@@ -1,3 +1,4 @@
+import { sendEmail, type EmailEnv } from "./email";
 import type { Channel, MonitorStatus } from "../db/schema";
 import { hmacHex } from "../lib/ids";
 
@@ -45,7 +46,7 @@ async function post(url: string, body: unknown, headers: Record<string, string> 
   if (!res.ok) throw new Error(`${new URL(url).host} responded HTTP ${res.status}`);
 }
 
-export interface NotifySecrets { RESEND_API_KEY?: string; EMAIL_FROM?: string }
+export type NotifySecrets = EmailEnv;
 
 /** Deliver one payload to one channel. Throws on delivery failure so callers can log it. */
 export async function sendToChannel(channel: Channel, p: NotificationPayload, secrets: NotifySecrets): Promise<void> {
@@ -95,14 +96,9 @@ export async function sendToChannel(channel: Channel, p: NotificationPayload, se
       return;
     }
     case "email": {
-      if (!secrets.RESEND_API_KEY) throw new Error("RESEND_API_KEY is not configured");
-      if (!c.to) throw new Error("Email channel has no recipient");
-      await post("https://api.resend.com/emails", {
-        from: secrets.EMAIL_FROM || "Pylon <onboarding@resend.dev>",
-        to: c.to.split(",").map((s) => s.trim()).filter(Boolean),
-        subject: title,
-        text: body,
-      }, { authorization: `Bearer ${secrets.RESEND_API_KEY}` });
+      const to = (c.to ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+      if (!to.length) throw new Error("Email channel has no recipient");
+      await sendEmail(secrets, { to, subject: title, text: body });
       return;
     }
     default:
@@ -125,5 +121,5 @@ export const CHANNEL_TYPES: { id: Channel["type"]; name: string; fields: { key: 
     { key: "url", label: "URL", type: "url", required: true },
     { key: "secret", label: "Signing secret", type: "password", help: "Sent as x-pylon-signature: sha256=HMAC(body)" },
   ] },
-  { id: "email", name: "Email (Resend)", fields: [{ key: "to", label: "Recipients", type: "text", placeholder: "ops@example.com, you@example.com", required: true }] },
+  { id: "email", name: "Email", fields: [{ key: "to", label: "Recipients", type: "text", placeholder: "ops@example.com, you@example.com", required: true }] },
 ];

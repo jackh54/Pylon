@@ -84,7 +84,7 @@ npx wrangler secret put SESSION_SECRET
 
 - Open the URL Wrangler printed, register the first account (it becomes the owner of the first team).
 - Put that URL into `APP_URL` if you left it empty, and redeploy.
-- Optional secrets: `STEAM_API_KEY` (edge A2S checks), `RESEND_API_KEY` + `EMAIL_FROM` (email alerts and subscriber emails), `DISCORD_CLIENT_ID` + `DISCORD_CLIENT_SECRET` (Discord login).
+- Optional secrets: `STEAM_API_KEY` (edge A2S checks), email alerts and subscriber emails: onboard a domain to Cloudflare Email Sending (`npx wrangler email sending enable status.example.com`), add `"send_email": [{ "name": "EMAIL" }]` to `wrangler.jsonc` and set the `EMAIL_FROM` var (`Pylon <alerts@status.example.com>`), `DISCORD_CLIENT_ID` + `DISCORD_CLIENT_SECRET` (Discord login).
 - Make the instance invite-only by setting `ALLOW_SIGNUP` to `"false"`.
 
 ### Switching plans later

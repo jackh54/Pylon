@@ -122,7 +122,7 @@ deploy/edge/    optional Caddy edge proxy for customer custom domains (on-demand
 | `SESSION_SECRET` | secret | Cookie/HMAC secret |
 | `DISCORD_CLIENT_ID/SECRET` | secret | Discord login |
 | `STEAM_API_KEY` | secret | Edge A2S checks via Steam Web API |
-| `RESEND_API_KEY`, `EMAIL_FROM` | secret | Email alerts and subscriber emails |
+| `EMAIL` + `EMAIL_FROM` | `send_email` binding + var | Email alerts and subscriber emails through [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/). `EMAIL_FROM` (e.g. `Pylon <alerts@status.example.com>`) must be on a domain onboarded to Email Sending. |
 
 ## Roadmap
 

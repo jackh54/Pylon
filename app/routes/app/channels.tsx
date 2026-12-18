@@ -8,7 +8,7 @@ import { getDb, getEnv, requireAuth, requireRole } from "~/lib/server";
 import { channels } from "@server/db/schema";
 import type { ChannelType } from "@server/db/schema";
 import { newId } from "@server/lib/ids";
-import { CHANNEL_TYPES, sendToChannel } from "@server/notify";
+import { CHANNEL_TYPES, sendToChannel, type NotifySecrets } from "@server/notify";
 import { orgUsage } from "@server/services/usage";
 import { limitMessage, planFor } from "@server/plans";
 
@@ -28,7 +28,6 @@ export async function action({ request, context }: Route.ActionArgs) {
   const env = getEnv(context);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
-  const secrets = env as unknown as { RESEND_API_KEY?: string; EMAIL_FROM?: string };
   if (intent === "create") {
     const type = String(form.get("type") ?? "") as ChannelType;
     const def = CHANNEL_TYPES.find((t) => t.id === type);
@@ -54,7 +53,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     case "toggle-enabled": await db.update(channels).set({ enabled: !ch.enabled }).where(eq(channels.id, id)); return data({ error: null, tested: null });
     case "test": {
       try {
-        await sendToChannel(ch, { event: "test", at: Date.now(), appName: "Pylon", message: `Test notification from ${auth.org.name}. If you can read this, ${ch.name} works.` }, secrets);
+        await sendToChannel(ch, { event: "test", at: Date.now(), appName: "Pylon", message: `Test notification from ${auth.org.name}. If you can read this, ${ch.name} works.` }, env as unknown as NotifySecrets);
         return data({ error: null, tested: { id, ok: true, message: "Delivered" } });
       } catch (e) {
         return data({ error: null, tested: { id, ok: false, message: e instanceof Error ? e.message : String(e) } });

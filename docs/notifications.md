@@ -8,7 +8,7 @@ Channels receive an alert when a monitor changes state (down, degraded, recovere
 | Slack | Incoming webhook URL | |
 | Telegram | Bot token, chat id | |
 | Webhook | URL, optional signing secret | JSON body, `x-pylon-signature: sha256=HMAC(body)` |
-| Email | Recipients | Requires `RESEND_API_KEY` |
+| Email | Recipients | Requires the `EMAIL` binding and `EMAIL_FROM` ([Cloudflare Email Sending](https://developers.cloudflare.com/email-service/)) |
 
 Mark a channel as **default** to alert for every monitor; otherwise select it on each monitor.
 

@@ -110,7 +110,9 @@ async function main() {
     .replace(/"bucket_name": "[^"]*"/, `"bucket_name": "${bucket}"`)
     .replace(/"PBKDF2_ITERATIONS": "[^"]*"/, '"PBKDF2_ITERATIONS": "600000"')
     .replace(/"INSTANCE_MODE": "[^"]*"/, `"INSTANCE_MODE": "${hosted ? "hosted" : "self-hosted"}"`)
-    .replace(/"ADMIN_EMAILS": "[^"]*"/, `"ADMIN_EMAILS": "${admin}"`);
+    .replace(/"ADMIN_EMAILS": "[^"]*"/, `"ADMIN_EMAILS": "${admin}"`)
+    // this repo's sender only works on its own domain; email stays off until you set yours
+    .replace(/"EMAIL_FROM": "[^"]*"/, '"EMAIL_FROM": ""');
   if (url) cfg = cfg.replace(/"APP_URL": "[^"]*"/, `"APP_URL": "${url.replace(/\/$/, "")}"`);
   const block = /[ \t]*\/\/ BEGIN paid-only[\s\S]*?\/\/ END paid-only\n?/;
   if (plan === "free") cfg = cfg.replace(block, "");
@@ -141,7 +143,7 @@ async function main() {
   log(`\n${c.bold("Done.")} Next:`);
   log(`  1. Open your Worker URL${url ? ` (${url})` : ""} and register the first account.`);
   if (!url) log(`  2. Put the URL Wrangler printed into "APP_URL" in ${CONFIG} and run \`pnpm deploy\` again.`);
-  log(`  ${url ? 2 : 3}. Optional secrets: npx wrangler secret put STEAM_API_KEY | RESEND_API_KEY | EMAIL_FROM | DISCORD_CLIENT_ID | DISCORD_CLIENT_SECRET`);
+  log(`  ${url ? 2 : 3}. Optional secrets: npx wrangler secret put STEAM_API_KEY | DISCORD_CLIENT_ID | DISCORD_CLIENT_SECRET. Email: \`npx wrangler email sending enable <your domain>\`, then set "EMAIL_FROM" in ${CONFIG}.`);
   log(`  ${url ? 3 : 4}. Invite-only instance: set "ALLOW_SIGNUP": "false" in ${CONFIG} and redeploy.`);
   if (plan === "free") log(`  ${url ? 4 : 5}. Upgrading to Workers Paid later? Run \`pnpm setup --plan paid\` to add the alert queue.`);
   log("");

@@ -14,8 +14,8 @@ DISCORD_CLIENT_SECRET=
 # https://steamcommunity.com/dev/apikey
 STEAM_API_KEY=
 
-# Optional: Resend API key for email notifications + subscriber emails
-RESEND_API_KEY=
+# Optional: sender for email notifications + subscriber emails (Cloudflare Email Sending, binding EMAIL).
+# Must be on a domain onboarded to Email Sending.
 EMAIL_FROM="Pylon <status@example.com>"
 
 # Shared secret between the edge proxy (deploy/edge, Caddy) and this Worker. `openssl rand -hex 32`
