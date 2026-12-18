@@ -96,7 +96,7 @@ export function StatusShell({ data: shellData, error, children }: { data: Status
             <a href={`${basePath}/status.json`} className="hover:text-fg">JSON</a>
             <a href={`${basePath}/status.md`} className="hover:text-fg">Markdown</a>
             <a href={`${basePath}/badge.svg`} className="hover:text-fg">Badge</a>
-            <Link to={`${basePath}/incidents`} className="hover:text-fg">Incident history</Link>
+            <Link to={`${basePath}/incidents`} className="hover:text-fg">History</Link>
             <a href={BRAND.repo} className="hover:text-fg" rel="noopener" aria-label="GitHub"><GithubIcon className="size-3.5" /></a>
           </p>
         </div>

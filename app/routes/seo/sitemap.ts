@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import type { Route } from "./+types/sitemap";
 import { appUrl, getCf, getDb, text } from "~/lib/server";
-import { incidents, statusPages } from "@server/db/schema";
+import { incidents, maintenances, statusPages } from "@server/db/schema";
 import { pageBaseUrl } from "@server/services/page-url";
 import { DOCS } from "~/lib/docs";
 
@@ -19,6 +19,8 @@ export async function loader({ context }: Route.LoaderArgs) {
       entries.push(url(`${base}/`, page.updatedAt, "hourly", "1.0"), url(`${base}/incidents`, page.updatedAt, "daily", "0.6"));
       const incs = await db.select({ id: incidents.id, updatedAt: incidents.updatedAt }).from(incidents).where(eq(incidents.pageId, page.id)).orderBy(desc(incidents.startedAt)).limit(200).all();
       for (const i of incs) entries.push(url(`${base}/incidents/${i.id}`, i.updatedAt, "weekly", "0.4"));
+      const mnts = await db.select({ id: maintenances.id, createdAt: maintenances.createdAt }).from(maintenances).where(eq(maintenances.pageId, page.id)).orderBy(desc(maintenances.startsAt)).limit(200).all();
+      for (const m of mnts) entries.push(url(`${base}/maintenance/${m.id}`, m.createdAt, "weekly", "0.4"));
     }
   } else {
     entries.push(url(`${site}/`, undefined, "weekly", "1.0"));

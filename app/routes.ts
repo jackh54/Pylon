@@ -39,6 +39,7 @@ export default [
       index("routes/status/index.tsx"),
       route("incidents", "routes/status/incidents.tsx"),
       route("incidents/:id", "routes/status/incident.tsx"),
+      route("maintenance/:id", "routes/status/maintenance.tsx"),
     ]),
     route("status.json", "routes/status/json.ts"),
     route("status.md", "routes/status/markdown.ts"),
@@ -57,6 +58,7 @@ export default [
   layout("routes/status/layout.tsx", { id: "cd-status-layout" }, [
     route("incidents", "routes/status/incidents.tsx", { id: "cd-incidents" }),
     route("incidents/:id", "routes/status/incident.tsx", { id: "cd-incident" }),
+    route("maintenance/:id", "routes/status/maintenance.tsx", { id: "cd-maintenance" }),
   ]),
   route("status.json", "routes/status/json.ts", { id: "cd-json" }),
   route("status.md", "routes/status/markdown.ts", { id: "cd-markdown" }),

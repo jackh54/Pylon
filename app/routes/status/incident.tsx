@@ -42,7 +42,7 @@ export default function StatusIncident({ loaderData }: Route.ComponentProps) {
   return (
     <article className="space-y-6">
       <div>
-        <Link to={`${basePath}/incidents`} className="text-xs text-fg-muted hover:text-fg">← Incident history</Link>
+        <Link to={`${basePath}/incidents`} className="text-xs text-fg-muted hover:text-fg">← History</Link>
         <h1 className="mt-2 text-2xl font-semibold">{inc.title}</h1>
         <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
           <Badge tone={toneFor(inc.status)}>{inc.status}</Badge><Badge tone={toneFor(inc.impact)}>{inc.impact} impact</Badge>

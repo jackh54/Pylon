@@ -90,6 +90,34 @@ export async function loadIncidentsForPage(db: Database, pageId: string, opts: {
   }));
 }
 
+export type MaintenanceState = "scheduled" | "in_progress" | "completed";
+
+export interface PublicMaintenance {
+  id: string;
+  title: string;
+  body: string;
+  repeat: Maintenance["repeat"];
+  componentIds: string[];
+  /** the running or next window; for a finished one-off window, the window it had */
+  startsAt: number;
+  endsAt: number;
+  state: MaintenanceState;
+  createdAt: number;
+}
+
+export function toPublicMaintenance(m: Maintenance, now: number): PublicMaintenance {
+  const w = currentWindow(m, now) ?? { startsAt: m.startsAt, endsAt: m.endsAt };
+  const state: MaintenanceState = w.endsAt < now ? "completed" : w.startsAt <= now ? "in_progress" : "scheduled";
+  return { id: m.id, title: m.title, body: m.body, repeat: m.repeat, componentIds: m.componentIds, startsAt: w.startsAt, endsAt: w.endsAt, state, createdAt: m.createdAt };
+}
+
+/** Repeating and upcoming windows, plus one-off windows that ended after `sinceMs`. */
+export async function loadMaintenanceForPage(db: Database, pageId: string, opts: { sinceMs: number }): Promise<PublicMaintenance[]> {
+  const now = Date.now();
+  const rows = await db.select().from(maintenances).where(and(eq(maintenances.pageId, pageId), or(ne(maintenances.repeat, "none"), gte(maintenances.endsAt, opts.sinceMs)))).limit(200).all();
+  return rows.map((m) => toPublicMaintenance(m, now)).sort((a, b) => b.startsAt - a.startsAt);
+}
+
 /** Assemble everything a public status page needs in ~5 queries. Serialisable. */
 export async function loadPublicStatus(db: Database, page: StatusPage, opts: { maxHistoryDays?: number } = {}): Promise<PublicStatus> {
   const now = Date.now();
