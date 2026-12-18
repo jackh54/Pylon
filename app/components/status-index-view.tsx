@@ -126,14 +126,14 @@ export function StatusIndexView() {
           {s.maintenances.active.map((m) => (
             <div key={m.id} className="rounded-card border border-maint/40 bg-maint/8 p-4">
               <p className="flex items-center gap-2 font-medium text-maint"><CalendarClock className="size-4" />Maintenance in progress: {m.title}</p>
-              <p className="mt-1 text-xs text-fg-muted">Until <time dateTime={new Date(m.endsAt).toISOString()}>{formatDate(m.endsAt)}</time></p>
+              <p className="mt-1 text-xs text-fg-muted">Until <time dateTime={new Date(m.endsAt).toISOString()}>{formatDate(m.endsAt)}</time>{m.repeat !== "none" && <> · repeats {m.repeat}</>}</p>
               {m.body && <Markdown text={m.body} className="prose-doc mt-2 [&_p]:my-0.5 [&_p]:text-sm" />}
             </div>
           ))}
           {s.maintenances.upcoming.map((m) => (
             <div key={m.id} className="card p-4">
               <p className="flex items-center gap-2 font-medium"><CalendarClock className="size-4 text-maint" />Scheduled: {m.title}</p>
-              <p className="mt-1 text-xs text-fg-muted"><time dateTime={new Date(m.startsAt).toISOString()}>{formatDate(m.startsAt)}</time> → <time dateTime={new Date(m.endsAt).toISOString()}>{formatDate(m.endsAt)}</time></p>
+              <p className="mt-1 text-xs text-fg-muted"><time dateTime={new Date(m.startsAt).toISOString()}>{formatDate(m.startsAt)}</time> → <time dateTime={new Date(m.endsAt).toISOString()}>{formatDate(m.endsAt)}</time>{m.repeat !== "none" && <> · repeats {m.repeat}</>}</p>
               {m.body && <Markdown text={m.body} className="prose-doc mt-2 [&_p]:my-0.5 [&_p]:text-sm" />}
             </div>
           ))}

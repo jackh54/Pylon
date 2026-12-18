@@ -7,6 +7,7 @@ import { Alert, Card, CardHeader, Checkbox, Field, Input, PageHeader, Select, Su
 import { appUrl, getCf, getDb, parseForm, requireAuth, requireRole } from "~/lib/server";
 import { channels, maintenances, pageComponents, statusPages } from "@server/db/schema";
 import { newId } from "@server/lib/ids";
+import { REPEAT_PERIOD_MS } from "@server/lib/maintenance";
 import { createIncident } from "@server/services/incidents";
 import { notifySubscribers } from "@server/services/subscribers";
 import { purgePageCache } from "@server/services/cache";
@@ -35,6 +36,7 @@ const incidentSchema = z.object({
   body: z.string().trim().min(1, "Write an update").max(5000),
   startsAt: z.string().optional(),
   endsAt: z.string().optional(),
+  repeat: z.enum(["none", "daily", "weekly"]).default("none"),
 });
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -59,7 +61,9 @@ export async function action({ request, context }: Route.ActionArgs) {
     const startsAt = Date.parse(parsed.data.startsAt ?? "");
     const endsAt = Date.parse(parsed.data.endsAt ?? "");
     if (!startsAt || !endsAt || endsAt <= startsAt) return fail({ startsAt: "Enter a valid window" });
-    await db.insert(maintenances).values({ id: newId("mnt"), pageId: page.id, title: parsed.data.title, body: parsed.data.body, startsAt, endsAt, componentIds });
+    const { repeat } = parsed.data;
+    if (repeat !== "none" && endsAt - startsAt >= REPEAT_PERIOD_MS[repeat]) return fail({ repeat: `A ${repeat} window must be shorter than its period` });
+    await db.insert(maintenances).values({ id: newId("mnt"), pageId: page.id, title: parsed.data.title, body: parsed.data.body, startsAt, endsAt, componentIds, repeat });
     ctx.waitUntil(notifySubscribers(db, env, page.id, { pageName: page.name, title: `Scheduled maintenance: ${parsed.data.title}`, status: "scheduled", impact: "maintenance", body: parsed.data.body, url: pageUrl, unsubscribeBase: `${pageUrl}/unsubscribe` }));
     throw redirect(`/app/pages/${page.id}`);
   }
@@ -102,6 +106,7 @@ export default function IncidentNew({ loaderData, actionData }: Route.ComponentP
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Starts (UTC)" name="startsAt" error={errors.startsAt}><Input name="startsAt" type="datetime-local" required defaultValue={values.startsAt} /></Field>
                   <Field label="Ends (UTC)" name="endsAt" error={errors.endsAt}><Input name="endsAt" type="datetime-local" required defaultValue={values.endsAt} /></Field>
+                  <Field label="Repeats" name="repeat" error={errors.repeat} help="Repeating windows suit scheduled restarts: checks that fail inside a window count as maintenance, not downtime, and open no incident."><Select name="repeat" defaultValue={values.repeat ?? "none"}><option value="none">Never</option><option value="daily">Every day</option><option value="weekly">Every week</option></Select></Field>
                 </div>
               )}
               <Field label={kind === "incident" ? "First update" : "Details"} name="body" error={errors.body} help="Markdown supported: **bold**, lists, links."><Textarea name="body" required defaultValue={values.body} className="min-h-36" placeholder="We're investigating reports of…" /></Field>

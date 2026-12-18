@@ -1,10 +1,11 @@
-import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { createDb, type Database } from "../db";
-import { channels, dailyStats, events, heartbeats, incidentComponents, incidentUpdates, incidents, monitorChannels, monitors, statusPages, type DayAcc, type Monitor, type MonitorStatus, type RunnerState } from "../db/schema";
+import { channels, dailyStats, events, heartbeats, incidentComponents, incidentUpdates, incidents, maintenances, monitorChannels, monitors, statusPages, type DayAcc, type Monitor, type MonitorStatus, type RunnerState } from "../db/schema";
 import { purgePageCache } from "./cache";
 import { pageLinksForMonitor, type RunnerPageLink } from "./monitors";
 import { newId } from "../lib/ids";
 import { DAY, MINUTE, SECOND, utcDay } from "../lib/time";
+import { coversComponent, isActive } from "../lib/maintenance";
 import { getProbe, probeAddress, runProbe } from "../probes/registry";
 import type { ProbeResult } from "../probes/types";
 import type { NotificationPayload } from "../notify";
@@ -88,6 +89,11 @@ export async function recordResult(env: Env, monitor: Monitor | string, result: 
   const db = createDb(env.DB);
   let m: Monitor | undefined = typeof monitor === "string" ? undefined : monitor;
   const id = typeof monitor === "string" ? monitor : monitor.id;
+  if (!result.ok && !result.skip) {
+    // a failure inside a maintenance window is expected: no downtime, incident or alert
+    const window = await maintenanceFor(db, id, Date.now()).catch((e: unknown) => { console.error(`[monitor ${id}] maintenance lookup failed`, e); return null; });
+    if (window) result = { ok: false, skip: true, message: `In maintenance (${window}): ${result.error ?? result.message ?? "check failed"}` };
+  }
   for (let attempt = 0; attempt < 12; attempt++) {
     // back off with jitter so a burst of writers for one monitor spreads out instead of colliding again
     if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, Math.random() * 25 * Math.min(attempt, 6)));
@@ -200,6 +206,18 @@ async function tryRecord(env: Env, db: Database, m: Monitor, result: ProbeResult
     }
   }
   return next;
+}
+
+/** Title of a maintenance window covering this monitor right now, on any page it is shown on. */
+async function maintenanceFor(db: Database, monitorId: string, now: number): Promise<string | null> {
+  const links = await pageLinksForMonitor(db, monitorId);
+  if (!links.length) return null;
+  const rows = await db.select().from(maintenances).where(and(inArray(maintenances.pageId, [...new Set(links.map((l) => l.pageId))]), lte(maintenances.startsAt, now))).all();
+  for (const w of rows) {
+    if (!isActive(w, now)) continue;
+    if (links.some((l) => l.pageId === w.pageId && coversComponent(w.componentIds, l.componentId))) return w.title;
+  }
+  return null;
 }
 
 function isAlertable(from: MonitorStatus, to: MonitorStatus): boolean {

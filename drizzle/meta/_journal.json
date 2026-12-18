@@ -29,6 +29,13 @@
       "when": 1792597831914,
       "tag": "0003_drop_legacy_history",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797568849641,
+      "tag": "0004_maintenance_repeat",
+      "breakpoints": true
     }
   ]
 }

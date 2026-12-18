@@ -1,10 +1,11 @@
-import { and, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
 import type { Database } from "../db";
 import {
   dailyStats, incidentComponents, incidentUpdates, incidents, maintenances, monitors, pageComponents, pageSections, statusPages,
   type ComponentDisplay, type Incident, type IncidentUpdate, type Maintenance, type MonitorSnapshot, type MonitorStatus, type StatusPage,
 } from "../db/schema";
 import { DAY, lastDays } from "../lib/time";
+import { coversComponent, currentWindow } from "../lib/maintenance";
 import { getProbe } from "../probes/registry";
 
 import { componentState, STATE_LABEL, type ComponentState, type OverallState } from "./status-state";
@@ -104,12 +105,13 @@ export async function loadPublicStatus(db: Database, page: StatusPage, opts: { m
     monitorIds.length ? db.select().from(dailyStats).where(and(inArray(dailyStats.monitorId, monitorIds), gte(dailyStats.day, days[0]!))).all() : Promise.resolve([]),
     loadIncidentsForPage(db, page.id, { onlyOpen: true, limit: 20 }),
     loadIncidentsForPage(db, page.id, { sinceMs: now - 14 * DAY, limit: 30 }),
-    db.select().from(maintenances).where(and(eq(maintenances.pageId, page.id), gte(maintenances.endsAt, now), lte(maintenances.startsAt, now + 30 * DAY))).orderBy(maintenances.startsAt).all(),
+    db.select().from(maintenances).where(and(eq(maintenances.pageId, page.id), or(ne(maintenances.repeat, "none"), gte(maintenances.endsAt, now)), lte(maintenances.startsAt, now + 30 * DAY))).all(),
   ]);
   const monById = new Map(mons.map((m) => [m.id, m]));
-  const activeMaint = maint.filter((m) => m.startsAt <= now && m.endsAt >= now);
-  const upcomingMaint = maint.filter((m) => m.startsAt > now);
-  const maintComponentIds = new Set(activeMaint.flatMap((m) => m.componentIds));
+  // repeating windows are reported as their current or next occurrence
+  const windows = maint.flatMap((m) => { const w = currentWindow(m, now); return w ? [{ ...m, ...w }] : []; }).sort((a, b) => a.startsAt - b.startsAt);
+  const activeMaint = windows.filter((m) => m.startsAt <= now);
+  const upcomingMaint = windows.filter((m) => m.startsAt > now && m.startsAt <= now + 30 * DAY);
 
   const components: PublicComponent[] = comps.map((c) => {
     const m = c.monitorId ? monById.get(c.monitorId) : undefined;
@@ -135,7 +137,7 @@ export async function loadPublicStatus(db: Database, page: StatusPage, opts: { m
       sectionId: c.sectionId,
       position: c.position,
       display: c.display,
-      state: componentState(m?.status, maintComponentIds.has(c.id)),
+      state: componentState(m?.status, activeMaint.some((w) => coversComponent(w.componentIds, c.id))),
       monitor: m ? {
         id: m.id, type: m.type, typeName: def?.name ?? m.type, badge: def?.badge ?? null, status: m.status,
         intervalSec: m.intervalSec,
@@ -199,7 +201,7 @@ export function statusToMarkdown(s: PublicStatus, absoluteUrl: string): string {
   }
   if (s.maintenances.active.length || s.maintenances.upcoming.length) {
     lines.push("", "## Maintenance");
-    for (const m of [...s.maintenances.active, ...s.maintenances.upcoming]) lines.push(`- ${m.title}: ${new Date(m.startsAt).toISOString()} → ${new Date(m.endsAt).toISOString()}${m.body ? ` — ${m.body}` : ""}`);
+    for (const m of [...s.maintenances.active, ...s.maintenances.upcoming]) lines.push(`- ${m.title}: ${new Date(m.startsAt).toISOString()} → ${new Date(m.endsAt).toISOString()}${m.repeat !== "none" ? ` (repeats ${m.repeat})` : ""}${m.body ? ` — ${m.body}` : ""}`);
   }
   lines.push("", "## Components", "", "| Component | Status | Uptime (30d) | Details |", "|---|---|---|---|");
   const sectionName = (id: string | null) => s.sections.find((x) => x.id === id)?.name;

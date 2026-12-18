@@ -1,0 +1,1 @@
+ALTER TABLE `maintenances` ADD `repeat` text DEFAULT 'none' NOT NULL;

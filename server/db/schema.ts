@@ -351,8 +351,12 @@ export const maintenances = sqliteTable("maintenances", {
   startsAt: integer("starts_at").notNull(),
   endsAt: integer("ends_at").notNull(),
   componentIds: text("component_ids", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
+  /** "daily"/"weekly": starts_at…ends_at is the first window and it repeats with that period */
+  repeat: text("repeat").$type<MaintenanceRepeat>().notNull().default("none"),
   createdAt: integer("created_at").notNull().default(now()),
 }, (t) => [index("maintenances_page_idx").on(t.pageId, t.startsAt)]);
+
+export type MaintenanceRepeat = "none" | "daily" | "weekly";
 
 /* ------------------------------ notifications ----------------------------- */
 
